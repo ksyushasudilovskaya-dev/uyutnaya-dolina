@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Уютная Долина</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; user-select: none; }
+    body { background: #6b7b3e; color: #3d2e1e; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    .top-bar { display: flex; gap: 6px; padding: 10px; background: rgba(247, 241, 225, 0.95); border-bottom: 2px solid #8c7355; align-items: center; flex-wrap: wrap; }
+    .badge { background: #e8dcc4; border: 1.5px solid #8c7355; border-radius: 12px; padding: 4px 10px; font-weight: bold; font-size: 13px; }
+    .farm-area { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; }
+    .grid { display: grid; grid-template-columns: repeat(5, 56px); gap: 4px; transform: rotateX(45deg) rotateZ(-45deg); }
+    .cell { width: 56px; height: 56px; background: #82964b; border: 2px solid #59692f; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 24px; cursor: pointer; transition: 0.15s; }
+    .cell.planted { background: #7a5230; border-color: #4d321b; }
+    .cell.ready { background: #a8763e; box-shadow: 0 0 10px #ffd700; }
+    .cell span { transform: rotateZ(45deg) rotateX(-45deg); display: inline-block; text-align: center; font-size: 14px; font-weight: bold; color: #fff; text-shadow: 1px 1px 2px #000; }
+    .side-actions { position: absolute; right: 12px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .action-btn { background: #6ea84f; color: #fff; border: 2px solid #3c6128; border-radius: 14px; padding: 10px 14px; font-weight: bold; font-size: 13px; box-shadow: 0 3px 0 #3c6128; }
+    .action-btn.build { background: #d99b43; border-color: #87591a; box-shadow: 0 3px 0 #87591a; }
+    .bottom-nav { display: flex; background: #f7f1e1; border-top: 2px solid #8c7355; padding: 6px; gap: 4px; }
+    .nav-btn { flex: 1; background: #e8dcc4; border: 1.5px solid #8c7355; border-radius: 10px; padding: 8px 2px; font-size: 12px; font-weight: bold; color: #3d2e1e; }
+    .nav-btn.active { background: #f5c96b; }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="badge" id="playerName">👤 Фермер</div>
+    <div class="badge">⭐ Ур. <span id="lvl">1</span></div>
+    <div class="badge">🪙 <span id="coins">100</span></div>
+    <div class="badge">💎 <span id="gems">10</span></div>
+    <div class="badge">🧺 <span id="barn">0</span>/120</div>
+  </div>
+
+  <div class="farm-area">
+    <div class="grid" id="grid"></div>
+    <div class="side-actions">
+      <button class="action-btn" onclick="harvestAll()">🧺 Собрать всё</button>
+      <button class="action-btn build" onclick="alert('Скоро здесь откроется меню Стройки: грядки, заборы, загоны и декор!')">🔨 Стройка</button>
+    </div>
+  </div>
+
+  <div class="bottom-nav">
+    <button class="nav-btn active">🏡 Ферма</button>
+    <button class="nav-btn" onclick="alert('Раздел Биржа в разработке')">⚖️ Биржа</button>
+    <button class="nav-btn" onclick="alert('Раздел Заказы в разработке')">📋 Заказы</button>
+    <button class="nav-btn" onclick="alert('Чат игроков в разработке')">💬 Чат</button>
+    <button class="nav-btn" onclick="alert('Меню: Профессии, Набеги, Питомцы')">☰ Ещё</button>
+  </div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.expand();
+    if (tg.initDataUnsafe?.user?.first_name) {
+      document.getElementById('playerName').innerText = '👤 ' + tg.initDataUnsafe.user.first_name;
+    }
+
+    let coins = 100, barn = 0;
+    const cells = Array(25).fill(null).map(() => ({ state: 'empty', endTime: 0 }));
+    const gridEl = document.getElementById('grid');
+
+    function render() {
+      gridEl.innerHTML = '';
+      const now = Date.now();
+      cells.forEach((cell, i) => {
+        const div = document.createElement('div');
+        div.className = 'cell';
+        if (cell.state === 'planted') {
+          if (now >= cell.endTime) {
+            cell.state = 'ready';
+          } else {
+            div.classList.add('planted');
+            const sec = Math.ceil((cell.endTime - now) / 1000);
+            div.innerHTML = `<span>🌱<br>${sec}с</span>`;
+          }
+        }
+        if (cell.state === 'ready') {
+          div.classList.add('ready');
+          div.innerHTML = `<span>🌾<br>Готово</span>`;
+        }
+        div.onclick = () => clickCell(i);
+        gridEl.appendChild(div);
+      });
+      document.getElementById('coins').innerText = coins;
+      document.getElementById('barn').innerText = barn;
+    }
+
+    function clickCell(i) {
+      const cell = cells[i];
+      if (cell.state === 'empty') {
+        if (coins >= 5) {
+          coins -= 5;
+          cell.state = 'planted';
+          cell.endTime = Date.now() + 15000;
+          render();
+        } else {
+          alert('Не хватает монет для посадки!');
+        }
+      } else if (cell.state === 'ready') {
+        cell.state = 'empty';
+        barn += 2;
+        coins += 12;
+        render();
+      }
+    }
+
+    function harvestAll() {
+      let collected = false;
+      cells.forEach(cell => {
+        if (cell.state === 'ready') {
+          cell.state = 'empty';
+          barn += 2;
+          coins += 12;
+          collected = true;
+        }
+      });
+      if (collected) render();
+    }
+
+    setInterval(render, 1000);
+    render();
+  </script>
+</body>
+</html>
